@@ -1,0 +1,8 @@
+.env
+out/
+out_teste/
+obj/
+bin/
+dados/
+*.db*
+.DS_Store

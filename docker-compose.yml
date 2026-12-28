@@ -1,0 +1,27 @@
+name: aquaria
+services:
+  jogo:
+    build: .
+    restart: unless-stopped
+    environment:
+      AQUARIA_SALAS: ${AQUARIA_SALAS:-3}
+      AQUARIA_POR_SALA: ${AQUARIA_POR_SALA:-16}
+    volumes: [dados:/dados]
+    # a porta do jogo não fica aberta para a internet: só o Caddy fala com ela
+    expose: ["7777"]
+    mem_limit: 512m
+    cpus: 1.0
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [jogo]
+    environment:
+      AQUARIA_ENDERECO: ${AQUARIA_ENDERECO:?defina o endereço no arquivo .env}
+    ports: ["80:80", "443:443"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "certificados:/data", "caddy:/config"]
+    mem_limit: 128m
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+volumes: { dados: {}, certificados: {}, caddy: {} }

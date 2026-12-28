@@ -27,6 +27,10 @@ Não há senha. Cada computador guarda uma chave secreta da conta; o servidor gu
 - Outro computador: no jogo, Online > Usar em outro computador. O código vale 10 minutos e uma vez só.
 - Perdeu o computador: `docker compose exec jogo dotnet Aquaria.dll codigo NOME`. Confira antes se é mesmo a pessoa.
 
+## Contatos e SMS
+
+Tabelas `amizade`, `bloqueio` e `sms`, criadas sozinhas no primeiro início. Limites, em `Contatos.cs`: 100 amigos, 20 pedidos enviados e 50 recebidos esperando, 200 bloqueados, 100 mensagens por conversa, 20 por minuto, 140 letras cada. Mensagens e pedidos somem depois de 60 dias.
+
 ## Cópias
 
 Uma por dia, as 7 últimas, dentro do volume `dados`, em `/dados/copias`. Para trazer: `docker compose cp jogo:/dados/copias ./copias`

@@ -20,6 +20,7 @@ public sealed class Banco : IDisposable
             "CREATE TABLE IF NOT EXISTS token(hash TEXT PRIMARY KEY, conta TEXT NOT NULL, quando INTEGER NOT NULL)",
             "CREATE TABLE IF NOT EXISTS codigo(conta TEXT PRIMARY KEY, hash TEXT NOT NULL, ate INTEGER NOT NULL, erros INTEGER NOT NULL DEFAULT 0)",
             "CREATE TABLE IF NOT EXISTS guardado(conta TEXT NOT NULL, chave TEXT NOT NULL, valor TEXT NOT NULL, PRIMARY KEY(conta, chave)) WITHOUT ROWID",
+            "CREATE TABLE IF NOT EXISTS carteira(conta TEXT PRIMARY KEY, dados TEXT NOT NULL)",
             "CREATE TABLE IF NOT EXISTS casa(id TEXT PRIMARY KEY, dados TEXT NOT NULL)", "CREATE TABLE IF NOT EXISTS quarto(id TEXT PRIMARY KEY, texto TEXT NOT NULL)" }) Faz(s);
     }
     static byte[] Z(string s) => Encoding.UTF8.GetBytes(s + "\0"); string Erro => Marshal.PtrToStringUTF8(sqlite3_errmsg(db));

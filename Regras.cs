@@ -12,5 +12,5 @@ public static class Regras
     public static string Nome(string s) { s = string.Join(' ', (s ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries)); return s.Length is >= 2 and <= 16 && s.All(c => char.IsLetterOrDigit(c) || c is ' ' or '_' or '-' or '.') && s.ToLowerInvariant() is not ("eu" or "aquaria" or "admin") ? s : null; }
     public static string Fala(string s) { s = new string((s ?? "").Where(c => !char.IsControl(c) && c != '<' && c != '>').ToArray()).Trim(); return s.Length > 140 ? s[..140] : s; }
     /// O que o jogo pode guardar na conta, e o tamanho máximo de cada coisa.
-    public static int Limite(string chave) => chave switch { "aq_aparencia" => 4_000, "aq_inventario" => 60_000, "aq_veiculos" => 8_000, "aq_principal" => 40, "aq_quarto" => 200_000, _ => 0 };
+    public static int Limite(string chave) => chave switch { "aq_aparencia" => 4_000, "aq_inventario" => 60_000, "aq_veiculos" => 8_000, "aq_corrida" => 24_000, "aq_principal" => 40, "aq_quarto" => 200_000, _ => 0 };
 }

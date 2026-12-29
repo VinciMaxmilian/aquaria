@@ -41,6 +41,7 @@ class Parceiro
                     case "jogocomeca": acabou = false; jogo = m.a; batidas = 0; { var ola = (await c.Espera("ola")).n.ToString(); eu = -1; for (int i = 0; i + 1 < m.l.Length; i += 2) if (m.l[i + 1] == ola) eu = i / 2; } t0 = Environment.TickCount64; rel0 = jogo == "corrida" ? -7 : -1.5; if (desiste) { await Task.Delay(100); await Diz("sai"); break; } if (jogo == "tenis" && eu == 0) _ = Saca(2.5); if (jogo == "corrida") _ = Corre(m.b); if (jogo == "volei") _ = Volei(m); break;
                     case "jogofim": jogo = ""; fins++; motivo = m.a; posicao = int.Parse(m.l[eu * 4 + 1]); acabou = true; if (nome == "Parceiro") await Diz("pronto"); break;
                     case "jogada" when m.a == "foto": await Foto(m); break; case "jogada" when m.a == "cmd": Cmd(m); break;
+                    case "jogada" when m.a == "dojo": { var mao = m.l[0].Split(','); int de = Espera_(m.l[3] == "" ? 2.6 : 4.2); if (!m.l[4].EndsWith("-1")) break; _ = Task.Run(async () => { await Task.Delay(de); await c.Manda(new Msg { t = "jogada", a = "carta", n = int.Parse(mao[Random.Shared.Next(mao.Length)]) }); }); } break;
                     case "jogada" when m.a == "mare": await Mare(m); break;
                     case "jogada" when m.a == "bate": batidas++; _ = Devolve(batidas % 5 == 0); break;
                     case "jogada" when m.a == "ponto": if (m.c == eu.ToString() && jogo == "tenis" && Math.Max(m.m / 100, m.m % 100) < 20) _ = Saca(1.6); break;
@@ -62,8 +63,8 @@ class Parceiro
     /// Duas pessoas jogam uma partida inteira de cada tipo, e as trapaças comuns são recusadas.
     public static async Task Testa(Func<string, Task<Cli>> entra, Action<string, bool, string> ok)
     {
-        var a = new Parceiro(await entra("Jogador A"), "A"); var b = new Parceiro(await entra("Jogador B"), "B"); await a.Oi(); await b.Oi(); var ra = a.Roda(66_000); var rb = b.Roda(66_000); async Task Ate(Func<bool> f, int ms) { for (int i = 0; i < ms / 20 && !f(); i++) await Task.Delay(20); }
-        int k = 0; foreach (var (tipo, lug, op) in new[] { ("mare", 4, ""), ("mare", 2, ""), ("tenis", 2, ""), ("corrida", 4, "jetski"), ("corrida", 4, "heli") })
+        var a = new Parceiro(await entra("Jogador A"), "A"); var b = new Parceiro(await entra("Jogador B"), "B"); await a.Oi(); await b.Oi(); var ra = a.Roda(92_000); var rb = b.Roda(92_000); async Task Ate(Func<bool> f, int ms) { for (int i = 0; i < ms / 20 && !f(); i++) await Task.Delay(20); }
+        int k = 0; foreach (var (tipo, lug, op) in new[] { ("mare", 4, ""), ("mare", 2, ""), ("tenis", 2, ""), ("dojo", 2, ""), ("corrida", 4, "jetski"), ("corrida", 4, "heli") })
         {
             k++; a.c.Zera("mesa"); await a.Abre(tipo, lug, op); await a.c.Espera("mesa", m => m.a == tipo); await a.Chama("Jogador B"); var me = await a.c.Espera("mesa", m => m.l.Length == 6); ok($"{tipo}: convite aceito", me != null, ""); await a.Comeca(); await Ate(() => a.fins >= k && b.fins >= k, 30_000); ok($"{tipo} {lug}: partida inteira", a.fins == k && b.fins == k && a.motivo is null or "", $"{a.fins} {b.fins} '{a.motivo}'"); ok($"{tipo}: colocação", a.posicao != b.posicao && a.posicao is >= 1 and <= 4, $"{a.posicao} {b.posicao}"); if (tipo == "mare") ok("mão dos outros não vaza", !b.c.Tem("jogada", m => m.a == "mare" && m.l.Length != 6), ""); await a.Diz("sai"); await b.Diz("sai"); await Task.Delay(120);
         }

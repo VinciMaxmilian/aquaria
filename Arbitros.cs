@@ -11,7 +11,7 @@ public abstract class Arbitro
     public record Tipo(string nome, int minimo, int[] tamanhos, string[] opcoes, Func<Arbitro> novo);
     public static readonly Tipo[] Tipos = {
         new("mare", 2, new[] { 4, 2 }, new[] { "" }, () => new ArbMare()), new("tenis", 2, new[] { 2 }, new[] { "" }, () => new ArbTenis()),
-        new("volei", 2, new[] { 4 }, new[] { "juntos", "contra" }, () => new ArbVolei()), new("corrida", 2, new[] { 4 }, new[] { "jetski", "lancha", "golfinho", "prancha", "carrinho", "kombi", "moto", "abelha", "heli" }, () => new ArbCorrida()) };
+        new("volei", 2, new[] { 4 }, new[] { "juntos", "contra" }, () => new ArbVolei()), new("corrida", 2, new[] { 4 }, new[] { "jetski", "lancha", "golfinho", "prancha", "carrinho", "kombi", "moto", "abelha", "heli" }, () => new ArbCorrida()), new("dojo", 2, new[] { 2 }, new[] { "" }, () => new ArbDojo()) };
     public LugarJogo[] L; public int Nivel, Semente; public string Opcao = "", Motivo = ""; public bool Acabou; public long Inicio; /// Lugar do computador que faz as contas que são de todos (robôs, bola do vôlei).
     public int Simulador; public Action<int, Msg> Para; public Func<int, (float x, float z)?> Onde = _ => null; public Action<int> Ausente = _ => { };
     protected static Msg J(string op, int n = 0, int m = 0, string b = null, string c = null, float f = 0, string[] l = null) => new() { t = "jogada", a = op, n = n, m = m, b = b, c = c, f = f, l = l };
@@ -159,4 +159,21 @@ public class ArbCorrida : Arbitro
         bool falta = false; for (int i = 0; i < L.Length; i++) falta |= L[i].humano && E[i].pos == 0; if (falta && !(primeira >= 0 && r > primeira + 92) && r < 600) return; foreach (var i in Enumerable.Range(0, L.Length).Where(i => E[i].pos == 0).OrderBy(i => L[i].saiu).ThenByDescending(i => E[i].passadas)) L[i].pos = ++chegaram; Fim();
     }
     static string Hora(float s) => s.ToString("0.00", CultureInfo.InvariantCulture);
+}
+
+/// Duelo dos Elementos: a partida inteira roda aqui e cada um recebe só a própria mão. A carta de cada um só aparece quando os dois escolheram.
+public class ArbDojo : Arbitro
+{
+    DojoRegras r; long abre, limite; readonly int[] faltas = new int[2]; int seq; const int Prazo = 22_000, Curto = 8_000, Cena = 3_300; public DojoRegras Regras => r;
+    public override void Comeca(long t) { r = new DojoRegras(RandomNumberGenerator.GetInt32(int.MaxValue)); Inicio = t + 1500; Mostra(false); Abre(Inicio + 2000); }
+    void Abre(long t) { abre = t; limite = t + (faltas[0] > 1 || faltas[1] > 1 ? Curto : Prazo); }
+    void Mostra(bool lance)
+    {
+        seq++; string S(int[] v) => string.Join(',', v); var u = r.Ultimo; for (int i = 0; i < 2; i++) if (L[i].humano) Manda(i, J("dojo", r.Rodada, seq, l: new[] { string.Join(',', r.Maos[i].Select(c => c.id)), S(r.Selos[0]), S(r.Selos[1]), lance ? $"{u.a.id},{u.b.id},{u.venceu},{u.na},{u.nb}" : "", $"{(r.Forca[0] ? 1 : 0)},{(r.Forca[1] ? 1 : 0)},{(r.Virada ? 1 : 0)},{r.Vencedor}" }));
+    }
+    void Resolve(long t) { if (!r.Prontos) return; r.Resolve(); Mostra(true); if (r.Vencedor >= 0) { Coloca(r.Vencedor); Fim(); return; } Abre(t + Cena); }
+    void Coloca(int v) { L[v].pos = 1; L[1 - v].pos = 2; for (int i = 0; i < 2; i++) L[i].placar = r.Selos[i].Sum().ToString(); }
+    public override void Recebe(int i, Msg m, long t) { if (Acabou || m.a != "carta" || t < abre - 600 || !r.Escolhe(i, m.n)) return; faltas[i] = 0; Resolve(t); }
+    public override void Passo(long t) { if (Acabou || t < limite) return; for (int i = 0; i < 2; i++) if (!r.Escolheu(i)) { if (++faltas[i] >= 4) { Ausente(i); return; } r.Escolhe(i, r.Pensa(i, 0)); } Resolve(t); }
+    public override void Saiu(int i, long t) { if (Acabou) return; Coloca(1 - i); Fim(r.Rodada >= 2 ? "saiu" : "anulada"); }
 }

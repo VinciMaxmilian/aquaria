@@ -1,22 +1,22 @@
 using System;
 using System.Collections.Generic;
 
-/// Regras da corrida no mar: ordem das boias, voltas, tempo e posição. Não usa a Unity: o servidor pode rodar estas mesmas contas.
+/// Regras das corridas (mar, terra e ar): ordem das boias, voltas, tempo e posição. Não usa a Unity: o servidor pode rodar estas mesmas contas.
 /// Só conta quem passa POR DENTRO do arco aceso, no sentido certo. Passou por fora: a boia continua valendo e é preciso voltar.
 public class CorridaRegras
 {
-    public struct Boia { public float x, z, fx, fz; } // centro e frente (comprimento 1)
+    public struct Boia { public float x, z, fx, fz, y; } // centro e frente (comprimento 1)
     public enum Fase { Espera, Contagem, Valendo, Fim } public enum Tipo { Local, Robo, Remoto } public enum Fato { Conta, Larga, Boia, Perdeu, Volta, Chegou, Desistiu, Fim }
     public class Corredor
     {
-        public int id, passadas, posicao = 1, perdidas; public string nome = ""; public Tipo tipo; public float x, z, t, tempo, inicioVolta, melhorVolta, progresso; public bool chegou, desistiu, perdida, tem;
+        public int id, passadas, posicao = 1, perdidas; public string nome = ""; public Tipo tipo; public float x, z, y, t, tempo, inicioVolta, melhorVolta, progresso; public bool chegou, desistiu, perdida, tem;
         public bool Correndo => !chegou && !desistiu;
     }
     public readonly Boia[] Boias; public readonly int Voltas; public readonly float Meia; public readonly List<Corredor> Todos = new(); readonly List<Corredor> ordem = new(); public IReadOnlyList<Corredor> Ordem => ordem;
     /// Segundos desde a largada; negativo durante a contagem.
     public float Relogio { get; private set; } public Fase Agora { get; private set; } public int Conta { get; private set; }
     /// Segundos de espera depois do primeiro a chegar; 0 espera todos. Um passo maior que Salto é teletransporte e não vale boia.
-    public float Limite = 90, Salto = 30; float primeiro = -1;
+    public float Limite = 90, Salto = 30, Altura = 0; /* aros no ar: até que diferença de altura vale; 0 não olha */ float primeiro = -1;
     public event Action<Corredor, Fato> Houve;
 
     public CorridaRegras(Boia[] boias, int voltas, float meia) { Boias = boias; Voltas = voltas; Meia = meia; }
@@ -37,14 +37,15 @@ public class CorridaRegras
         if (Agora == Fase.Valendo && Limite > 0 && primeiro >= 0 && Relogio > primeiro + Limite) { foreach (var c in Todos) if (c.Correndo) { c.desistiu = true; c.tempo = Relogio; Houve?.Invoke(c, Fato.Desistiu); } Ordena(); Confere(); }
     }
     /// Onde o corredor está no instante t. A hora da passagem é calculada entre este ponto e o anterior.
-    public void Move(Corredor c, float x, float z, float t)
+    public void Move(Corredor c, float x, float z, float t, float y = 0)
     {
+        c.y = y;
         if (Agora == Fase.Valendo && c.tem && c.Correndo)
         {
             float dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz < Salto * Salto)
             {
                 var b = Boias[Proxima(c)]; float a0 = (c.x - b.x) * b.fx + (c.z - b.z) * b.fz, a1 = (x - b.x) * b.fx + (z - b.z) * b.fz;
-                if (a0 < 0 && a1 >= 0) { float k = -a0 / (a1 - a0), l = Math.Abs((c.x + dx * k - b.x) * b.fz - (c.z + dz * k - b.z) * b.fx); if (l <= Meia) Passa(c, Math.Max(0, c.t + (t - c.t) * k)); else if (l < Meia * 5 && !c.perdida) { c.perdida = true; c.perdidas++; Houve?.Invoke(c, Fato.Perdeu); } }
+                if (a0 < 0 && a1 >= 0) { float k = -a0 / (a1 - a0), l = Math.Abs((c.x + dx * k - b.x) * b.fz - (c.z + dz * k - b.z) * b.fx); if (Altura > 0) l = Math.Max(l, Math.Abs(y - b.y) * Meia / Altura); if (l <= Meia) Passa(c, Math.Max(0, c.t + (t - c.t) * k)); else if (l < Meia * 5 && !c.perdida) { c.perdida = true; c.perdidas++; Houve?.Invoke(c, Fato.Perdeu); } }
             }
         }
         c.x = x; c.z = z; c.t = t; c.tem = true;
@@ -80,30 +81,43 @@ public class CorridaRegras
     public static string Hora(float s) { int d = (int)(Math.Max(0, s) * 10 + .001f); return $"{d / 600}:{d / 10 % 60:00}.{d % 10}"; }
 }
 
-/// O percurso, na baía funda a leste da Marina. Folga conferida pelas malhas do mapa (Novidades/C/Confere).
-public static class CorridaPercurso
+/// Um circuito fechado: boias, linha do meio e altura.
+public sealed class Pista
 {
-    public const float Meia = 8; public const int Voltas = 3, Versao = 1; const int Sub = 16;
-    static readonly float[] P = { 118, -186, 134, -152, 160, -124, 182, -103, 204, -101, 211, -124, 194, -152, 175, -184, 172, -224, 161, -264, 152, -288, 133, -289, 124, -264, 130, -224 };
-    public static readonly CorridaRegras.Boia[] Boias; public static readonly float[] X, Z, S; public static readonly float Total; // linha do meio: pontos e distância desde a largada
-    static CorridaPercurso()
+    public readonly string Nome; public readonly int Voltas, Tipo; const int Sub = 16; /// 0 mar, 1 terra, 2 ar.
+    public readonly CorridaRegras.Boia[] Boias; public readonly float[] X, Y, Z, S; public readonly float Total, Espaco;
+    /// pontos: x, altura, z
+    public Pista(string nome, int tipo, int voltas, float espaco, params float[] P)
     {
-        int n = P.Length / 2; Boias = new CorridaRegras.Boia[n]; for (int i = 0; i < n; i++) { int a = (i + n - 1) % n, b = (i + 1) % n; float fx = P[b * 2] - P[a * 2], fz = P[b * 2 + 1] - P[a * 2 + 1], l = (float)Math.Sqrt(fx * fx + fz * fz); Boias[i] = new CorridaRegras.Boia { x = P[i * 2], z = P[i * 2 + 1], fx = fx / l, fz = fz / l }; }
-        X = new float[n * Sub]; Z = new float[n * Sub]; S = new float[n * Sub + 1]; float C(int i, int e, float t) { float q(int k) => P[(i + k + n) % n * 2 + e]; float a = q(-1), b = q(0), c = q(1), d = q(2); return .5f * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t); }
-        for (int i = 0; i < X.Length; i++) { X[i] = C(i / Sub, 0, i % Sub / (float)Sub); Z[i] = C(i / Sub, 1, i % Sub / (float)Sub); } for (int i = 0; i < X.Length; i++) { int k = (i + 1) % X.Length; S[i + 1] = S[i] + (float)Math.Sqrt((X[k] - X[i]) * (X[k] - X[i]) + (Z[k] - Z[i]) * (Z[k] - Z[i])); } Total = S[X.Length];
+        Nome = nome; Tipo = tipo; Voltas = voltas; Espaco = espaco; int n = P.Length / 3; Boias = new CorridaRegras.Boia[n]; for (int i = 0; i < n; i++) { int a = (i + n - 1) % n, b = (i + 1) % n; float fx = P[b * 3] - P[a * 3], fz = P[b * 3 + 2] - P[a * 3 + 2], l = (float)Math.Sqrt(fx * fx + fz * fz); Boias[i] = new CorridaRegras.Boia { x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], fx = fx / l, fz = fz / l }; }
+        X = new float[n * Sub]; Y = new float[n * Sub]; Z = new float[n * Sub]; S = new float[n * Sub + 1]; float C(int i, int e, float t) { float q(int k) => P[(i + k + n) % n * 3 + e]; float a = q(-1), b = q(0), c = q(1), d = q(2); return .5f * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t); }
+        for (int i = 0; i < X.Length; i++) { float t = i % Sub / (float)Sub; X[i] = C(i / Sub, 0, t); Y[i] = C(i / Sub, 1, t); Z[i] = C(i / Sub, 2, t); } for (int i = 0; i < X.Length; i++) { int k = (i + 1) % X.Length; S[i + 1] = S[i] + (float)Math.Sqrt((X[k] - X[i]) * (X[k] - X[i]) + (Z[k] - Z[i]) * (Z[k] - Z[i])); } Total = S[X.Length];
     }
     /// Distância da boia i ao longo da linha.
-    public static float SBoia(int i) => S[i * Sub];
+    public float SBoia(int i) => S[i * Sub];
+    int Trecho(ref float s, out float t) { s %= Total; if (s < 0) s += Total; int a = 0, b = X.Length; while (b - a > 1) { int m = (a + b) / 2; if (S[m] <= s) a = m; else b = m; } t = (s - S[a]) / (S[a + 1] - S[a]); return a; }
     /// Ponto e frente da linha a s metros da largada.
-    public static void Em(float s, out float x, out float z, out float fx, out float fz)
-    {
-        s %= Total; if (s < 0) s += Total; int a = 0, b = X.Length; while (b - a > 1) { int m = (a + b) / 2; if (S[m] <= s) a = m; else b = m; } int k = (a + 1) % X.Length; float d = S[a + 1] - S[a], t = (s - S[a]) / d; fx = (X[k] - X[a]) / d; fz = (Z[k] - Z[a]) / d; x = X[a] + (X[k] - X[a]) * t; z = Z[a] + (Z[k] - Z[a]) * t;
-    }
-    /// Distância de um ponto até a linha.
-    public static float Longe(float x, float z) { float m = 1e9f; for (int i = 0; i < X.Length; i++) { float d = (X[i] - x) * (X[i] - x) + (Z[i] - z) * (Z[i] - z); if (d < m) m = d; } return (float)Math.Sqrt(m); }
-    public static float Giro(in CorridaRegras.Boia b) => (float)(Math.Atan2(b.fx, b.fz) * 180 / Math.PI);
+    public void Em(float s, out float x, out float z, out float fx, out float fz) { int a = Trecho(ref s, out float t), k = (a + 1) % X.Length; float d = S[a + 1] - S[a]; fx = (X[k] - X[a]) / d; fz = (Z[k] - Z[a]) / d; x = X[a] + (X[k] - X[a]) * t; z = Z[a] + (Z[k] - Z[a]) * t; }
+    public float AlturaEm(float s) { int a = Trecho(ref s, out float t), k = (a + 1) % X.Length; return Y[a] + (Y[k] - Y[a]) * t; }
+    int Perto(float x, float z, out float d) { float m = 1e9f; int q = 0; for (int i = 0; i < X.Length; i++) { float e = (X[i] - x) * (X[i] - x) + (Z[i] - z) * (Z[i] - z); if (e < m) { m = e; q = i; } } d = (float)Math.Sqrt(m); return q; }
+    /// Distância de um ponto até a linha, e altura da linha ali.
+    public float Longe(float x, float z) { Perto(x, z, out float d); return d; } public float AlturaPerto(float x, float z) => Y[Perto(x, z, out _)];
     /// Lugar na largada: quatro por fila, atrás do primeiro arco.
-    public static void Vaga(int i, out float x, out float z, out float giro) { var b = Boias[0]; float l = (i % 4 - 1.5f) * 3.6f, t = 10 + i / 4 * 8; x = b.x - b.fx * t + b.fz * l; z = b.z - b.fz * t - b.fx * l; giro = Giro(b); }
+    public void Vaga(int i, out float x, out float z, out float giro) { var b = Boias[0]; float l = (i % 4 - 1.5f) * Espaco, t = 10 + i / 4 * 8; x = b.x - b.fx * t + b.fz * l; z = b.z - b.fz * t - b.fx * l; giro = CorridaPercurso.Giro(b); }
+}
+
+/// Os três circuitos. Atual é o da corrida deste computador; o servidor usa De(veículo).
+public static class CorridaPercurso
+{
+    public const float Meia = 8, AlturaAro = 7.5f; public const int Versao = 2;
+    /// Mar: do cais da Marina pela costa leste e em volta da ponta sul. Terra: autódromo na parte nova da ilha. Ar: aros por cima das duas ilhas.
+    public static readonly Pista Mar = new("Corrida no mar", 0, 2, 3.6f, 118, 0, -186, 136, 0, -150, 164, 0, -112, 184, 0, -64, 184, 0, -8, 187, 0, 36, 194, 0, 66, 207, 0, 79, 219, 0, 62, 218, 0, 24, 214, 0, -20, 212, 0, -66, 206, 0, -112, 202, 0, -162, 190, 0, -212, 178, 0, -262, 162, 0, -312, 134, 0, -354, 90, 0, -390, 36, 0, -403, -16, 0, -401, -44, 0, -396, -58, 0, -381, -42, 0, -366, -8, 0, -367, 40, 0, -369, 86, 0, -353, 116, 0, -314, 126, 0, -268, 126, 0, -226);
+    public static readonly Pista Terra = new("Corrida em terra", 1, 3, 2.7f, -148, 2.2f, -30, -149, 2.4f, 8, -155, 3.0f, 44, -160, 3.4f, 78, -169, 2.6f, 105, -190, 1.7f, 109, -206, 1.6f, 92, -205, 2.4f, 64, -188, 3.6f, 46, -173, 3.0f, 24, -178, 1.8f, 2, -197, 1.6f, -14, -208, 1.6f, -38, -200, 2.2f, -65, -181, 2.6f, -81, -159, 2.2f, -70);
+    public static readonly Pista Ar = new("Corrida aérea", 2, 2, 5, 72, 16, -134, 102, 20, -116, 136, 28, -90, 160, 38, -34, 158, 46, 24, 134, 52, 76, 92, 50, 108, 40, 44, 92, -14, 40, 70, -68, 46, 94, -114, 38, 70, -130, 28, 18, -118, 22, -40, -104, 28, -92, -90, 36, -142, -98, 40, -200, -94, 34, -262, -76, 28, -316, -28, 32, -352, 32, 38, -354, 78, 32, -318, 92, 24, -262, 80, 18, -206, 66, 15, -168);
+    public static readonly Pista[] Lista = { Mar, Terra, Ar }; public static Pista Atual = Mar; public static Pista De(string v) => v is "carrinho" or "kombi" or "moto" ? Terra : v is "abelha" or "heli" ? Ar : Mar;
+    public static CorridaRegras.Boia[] Boias => Atual.Boias; public static int Voltas => Atual.Voltas; public static float Total => Atual.Total; public static float[] X => Atual.X; public static float[] Z => Atual.Z; public static float[] S => Atual.S;
+    public static float SBoia(int i) => Atual.SBoia(i); public static void Em(float s, out float x, out float z, out float fx, out float fz) => Atual.Em(s, out x, out z, out fx, out fz); public static float Longe(float x, float z) => Atual.Longe(x, z); public static void Vaga(int i, out float x, out float z, out float giro) => Atual.Vaga(i, out x, out z, out giro);
+    public static float Giro(in CorridaRegras.Boia b) => (float)(Math.Atan2(b.fx, b.fz) * 180 / Math.PI);
 }
 
 /// Um robô ao volante: usa as mesmas contas de velocidade e curva do veículo do jogador, com a mesma velocidade máxima. Vira pelo caminho, sente as ondas e erra.
@@ -113,7 +127,7 @@ public class CorridaPiloto
     public float x, y, z, giro, v, dir; public bool turbo, ar; public int Saltos, Tropecos; public float s;
     static readonly float[] Forca = { .34f, .66f, .92f }, Tropeca = { .17f, .10f, .05f }, Fora = { .012f, .006f, .003f };
     readonly Carro c; readonly int nivel; readonly Random r; readonly Func<float, float, float> onda; readonly float jeito; float vy, sup0, subida, espera, tropeco, lado, ladoA; int marcada = -1, volta;
-    public CorridaPiloto(Carro carro, int nivel, int semente, Func<float, float, float> altura, float x, float z, float giro) { c = carro; this.nivel = nivel; r = new Random(semente); onda = altura; this.x = x; this.z = z; this.giro = giro; sup0 = y = altura(x, z) + c.boia; jeito = .97f + .06f * (float)r.NextDouble(); s = -10; }
+    public CorridaPiloto(Carro carro, int nivel, int semente, Func<float, float, float> altura, float x, float z, float giro) { c = carro; this.nivel = nivel; r = new Random(semente); onda = altura; this.x = x; this.z = z; this.giro = giro; sup0 = y = CorridaPercurso.Atual.Tipo == 2 ? CorridaPercurso.Atual.Boias[0].y : altura(x, z) + c.boia; jeito = .97f + .06f * (float)r.NextDouble(); s = -10; }
     float Sorte(float a, float b) => a + (float)r.NextDouble() * (b - a);
     static float Para(float a, float b, float d) => Math.Abs(b - a) <= d ? b : a + Math.Sign(b - a) * d;
     static float Prende(float q, float a, float b) => q < a ? a : q > b ? b : q;
@@ -138,6 +152,7 @@ public class CorridaPiloto
     }
     void Onda(float dt)
     { // decola quando a onda cai mais depressa que o casco, igual ao veículo de verdade
+        if (CorridaPercurso.Atual.Tipo == 2) { float a = CorridaPercurso.Atual.AlturaEm(s) + jeito * 2 - 2; y += (a - y) * (1 - (float)Math.Exp(-dt * 3)); return; } // no ar, segue a altura da linha
         float sup = onda(x, z) + c.boia; espera -= dt; if (ar) { vy -= 11.5f * dt; y += vy * dt; if (y <= sup) { y = sup; ar = false; vy = 0; } }
         else if (dt > 0) { float sobe = (sup - sup0) / dt; y += sup - sup0; y += (sup - y) * (1 - (float)Math.Exp(-dt * 8)); subida += (sobe - subida) * (1 - (float)Math.Exp(-dt * 14)); if (espera <= 0 && v > c.vmax * .55f && subida > .85f && sobe < subida - .16f) { vy = Prende(subida * 1.35f + 1.1f, 2.4f, 6.5f); ar = true; espera = .22f; Saltos++; } }
         sup0 = sup;

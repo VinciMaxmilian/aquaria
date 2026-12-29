@@ -11,7 +11,7 @@ public abstract class Arbitro
     public record Tipo(string nome, int minimo, int[] tamanhos, string[] opcoes, Func<Arbitro> novo);
     public static readonly Tipo[] Tipos = {
         new("mare", 2, new[] { 4, 2 }, new[] { "" }, () => new ArbMare()), new("tenis", 2, new[] { 2 }, new[] { "" }, () => new ArbTenis()),
-        new("volei", 2, new[] { 4 }, new[] { "juntos", "contra" }, () => new ArbVolei()), new("corrida", 2, new[] { 4 }, new[] { "jetski", "lancha", "golfinho", "prancha" }, () => new ArbCorrida()) };
+        new("volei", 2, new[] { 4 }, new[] { "juntos", "contra" }, () => new ArbVolei()), new("corrida", 2, new[] { 4 }, new[] { "jetski", "lancha", "golfinho", "prancha", "carrinho", "kombi", "moto", "abelha", "heli" }, () => new ArbCorrida()) };
     public LugarJogo[] L; public int Nivel, Semente; public string Opcao = "", Motivo = ""; public bool Acabou; public long Inicio; /// Lugar do computador que faz as contas que são de todos (robôs, bola do vôlei).
     public int Simulador; public Action<int, Msg> Para; public Func<int, (float x, float z)?> Onde = _ => null; public Action<int> Ausente = _ => { };
     protected static Msg J(string op, int n = 0, int m = 0, string b = null, string c = null, float f = 0, string[] l = null) => new() { t = "jogada", a = op, n = n, m = m, b = b, c = c, f = f, l = l };
@@ -134,11 +134,11 @@ public class ArbVolei : Arbitro
 public class ArbCorrida : Arbitro
 {
     public class Estado { public int passadas, pos; public float ultima, tempo = -1; } public Estado[] E; float primeira = -1; Balde robos; int chegaram;
-    static float Vmax(string v) => v switch { "jetski" => 15, "prancha" => 13, _ => 12 }; float Limite => Vmax(Opcao) * 1.45f * 1.08f; static int N => CorridaPercurso.Boias.Length; static int Total => N * CorridaPercurso.Voltas + 1;
+    static float Vmax(string v) => v switch { "jetski" or "heli" => 15, "prancha" or "moto" => 13, _ => 12 }; float Limite => Vmax(Opcao) * 1.45f * 1.08f; Pista P => CorridaPercurso.De(Opcao); int N => P.Boias.Length; int Total => N * P.Voltas + 1;
     public override void Comeca(long t) { Inicio = t + 7000; E = L.Select(_ => new Estado()).ToArray(); }
     public float Relogio(long t) => (t - Inicio) / 1000f;
     /// O menor tempo possível entre duas passagens, cortando por dentro de todos os arcos.
-    public float Minimo(int de, int ate) { float d = 0; for (int k = de; k < ate; k++) { if (k == 0) { d += 6; continue; } var a = CorridaPercurso.Boias[(k - 1) % N]; var b = CorridaPercurso.Boias[k % N]; d += Math.Max(5, MathF.Sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z)) - 12); } return d / Limite; }
+    public float Minimo(int de, int ate) { float d = 0; for (int k = de; k < ate; k++) { if (k == 0) { d += 6; continue; } var a = P.Boias[(k - 1) % N]; var b = P.Boias[k % N]; d += Math.Max(5, MathF.Sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z)) - 12); } return d / Limite; }
     public override void Recebe(int i, Msg m, long t)
     {
         if (Acabou) return; switch (m.a)
@@ -147,7 +147,7 @@ public class ArbCorrida : Arbitro
             case "boia":
                 {
                     int q = m.m; if (q < 0 || q >= L.Length || L[q].saiu || (L[q].humano ? q != i : i != Simulador)) return; var e = E[q]; float r = Relogio(t); if (m.n <= e.passadas) { Manda(i, J("boia", e.passadas, q, f: e.ultima)); return; } if (m.n > Total || r < 0 || !float.IsFinite(m.f)) return; float f = Math.Clamp(m.f, r - 1.5f, r + .1f); if (f - e.ultima < Minimo(e.passadas, m.n)) return;
-                    if (L[q].humano && Onde(q) is { } p) { var b = CorridaPercurso.Boias[(m.n - 1) % N]; if ((p.x - b.x) * (p.x - b.x) + (p.z - b.z) * (p.z - b.z) > 60 * 60) return; }
+                    if (L[q].humano && Onde(q) is { } p) { var b = P.Boias[(m.n - 1) % N]; if ((p.x - b.x) * (p.x - b.x) + (p.z - b.z) * (p.z - b.z) > 60 * 60) return; }
                     e.passadas = m.n; e.ultima = f; Todos(J("boia", e.passadas, q, f: f)); if (e.passadas == Total) { e.tempo = f; if (primeira < 0) primeira = r; } return;
                 }
         }

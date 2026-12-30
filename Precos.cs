@@ -77,6 +77,12 @@ public static class Precos
         ["mas4"] = (1500, 1),
         ["mas5"] = (2200, 1),
         ["mas6"] = (1600, 1),
+        ["mas7"] = (0, 1),
+        ["ocu5"] = (0, 1),
+        ["enf15"] = (0, 1),
+        ["cim14"] = (0, 1),
+        ["cos4"] = (0, 1),
+        ["cab9"] = (0, 1),
         ["fai1"] = (0, 1),
         ["fai2"] = (0, 1),
         ["fai3"] = (0, 1),
@@ -117,7 +123,7 @@ public static class Precos
         ["estrelamar"] = (160, 1),
         ["lua"] = (520, 1),
     };
-    public static readonly Dictionary<string, int> Veiculos = new() { ["carrinho"] = 900, ["kombi"] = 1800, ["moto"] = 600, ["jetski"] = 800, ["lancha"] = 1500, ["golfinho"] = 1200, ["prancha"] = 350, ["abelha"] = 1600, ["heli"] = 2500, ["bicicleta"] = 250, ["motoneve"] = 1100, ["treno"] = 300, ["snowboard"] = 380 };
+    public static readonly Dictionary<string, int> Veiculos = new() { ["carrinho"] = 900, ["kombi"] = 1800, ["moto"] = 600, ["jetski"] = 800, ["lancha"] = 1500, ["golfinho"] = 1200, ["prancha"] = 350, ["abelha"] = 1600, ["heli"] = 2500, ["bicicleta"] = 250, ["motoneve"] = 1100, ["treno"] = 300, ["snowboard"] = 380, ["aviao"] = 3200 };
     public static readonly Dictionary<string, int> Pecas = new() { ["piso"] = 20, ["parede"] = 25, ["porta"] = 80, ["janela"] = 50, ["bolha"] = 60, ["vidro"] = 90, ["guarda"] = 30, ["pilar"] = 30, ["teto"] = 30, ["tetovidro"] = 70, ["cupula"] = 600, ["escada"] = 200 };
     public const int Ilha = 5000, MudaIlha = 500;
     static readonly Dictionary<string, int[]> Casas = new() { ["B"] = new[] { 1400, 1400, 1200, 1200, 1200, 1550, 1550, 1350, 1350, 1350, 1700, 1700, 1500, 1500, 1500, 1900, 1900, 1650, 1650, 1650, 2050, 2050, 1800, 1800, 1800 }, ["O"] = new[] { 2750, 2750, 2400, 2400, 2400, 3100, 3100, 2700, 2700, 2700, 3400, 3400, 3000, 3000, 3000, 3750, 3750, 3250, 3250, 3250, 4100, 4100, 3550, 3550, 3550 }, ["V"] = new[] { 4850, 4850, 4200, 4200, 4200, 5400, 5400, 4700, 4700, 4700, 6000, 6000, 5200, 5200, 5200, 6550, 6550, 5700, 5700, 5700, 7150, 7150, 6200, 6200, 6200 }, ["L"] = new[] { 6900, 6900, 6000, 6000, 6000, 7750, 7750, 6700, 6700, 6700, 8550, 8550, 7450, 7450, 7450, 9400, 9400, 8150, 8150, 8150, 10200, 10200, 8900, 8900, 8900 } };

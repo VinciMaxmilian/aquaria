@@ -1,3 +1,10 @@
 {$AQUARIA_ENDERECO} {
-	reverse_proxy jogo:7777
+	handle_path /baixar/* {
+		header /versao.json* Cache-Control "no-cache"
+		root * /srv/baixar
+		file_server
+	}
+	handle {
+		reverse_proxy jogo:7777
+	}
 }

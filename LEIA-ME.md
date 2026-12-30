@@ -39,6 +39,15 @@ Uma por dia, as 7 últimas, dentro do volume `dados`, em `/dados/copias`. Para t
 
 `git pull && docker compose up -d --build`. Quem está jogando reconecta sozinho.
 
+## Versões novas do jogo
+
+O jogo pergunta em `https://ENDERECO/baixar/versao.json` se há versão nova, baixa o zip da mesma pasta e se troca sozinho. Os arquivos ficam em `baixar/`, ao lado do `docker-compose.yml` (fora do git).
+
+1. No Mac: suba o número em `ProjectSettings` (bundleVersion), gere as versões de Mac e Windows e rode `Ferramentas/publica.sh "Novidade 1" "Novidade 2"`. Sai tudo assinado em `Builds/publicar`.
+2. Envie os zips primeiro e os `versao.json*` por último, para ninguém ver o aviso antes de o arquivo existir.
+
+A chave que assina fica só no Mac do dono, em `~/.aquaria/chave_atualiza.pem`. **Faça uma cópia dela**: sem a chave, os jogos já instalados não aceitam mais atualizações.
+
 ## Testar neste Mac
 
 - `sh testa.sh`: confere as regras com jogadores de mentira.

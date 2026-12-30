@@ -6,3 +6,5 @@ bin/
 dados/
 *.db*
 .DS_Store
+
+baixar
